@@ -49,6 +49,8 @@ jobs:
 
       - name: Lint (glinter, warnings as errors)
         run: gleam run -m glinter
+      - name: Public API snapshot
+        run: python3 scripts/public_api.py check
 
       # After editing any workflow, regenerate actions.lock with
       # `python3 .github/scripts/lock_actions.py` (needs
