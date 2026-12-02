@@ -1,0 +1,94 @@
+// Public API of geokit, from `gleam export package-interface`.
+// Regenerate with `python3 scripts/public_api.py update` and review the diff:
+// a removed or changed line breaks callers, and so does a new constructor.
+
+module geokit
+  type BoundingBox
+    BoundingBox(south_west: LatLng, north_east: LatLng)
+  type Geometry
+    Point(point: LatLng)
+    MultiPoint(points: List(LatLng))
+    LineString(points: List(LatLng))
+    MultiLineString(lines: List(List(LatLng)))
+    Polygon(rings: List(List(LatLng)))
+    MultiPolygon(polygons: List(List(List(LatLng))))
+  type LatLng
+  type LatLngError
+    LatitudeOutOfRange(latitude: Float)
+    LongitudeOutOfRange(longitude: Float)
+  type Location
+    Inside
+    OnBoundary
+    Outside
+  fn bounding_box(Geometry) -> Result(BoundingBox, Nil)
+  fn centroid(Geometry) -> Result(LatLng, Nil)
+  fn distance(from: LatLng, to: LatLng) -> Float
+  fn final_bearing(from: LatLng, to: LatLng) -> Float
+  fn initial_bearing(from: LatLng, to: LatLng) -> Float
+  fn lat_lng(latitude: Float, longitude: Float) -> Result(LatLng, LatLngError)
+  fn latitude(LatLng) -> Float
+  fn locate(LatLng, in: Geometry) -> Result(Location, Nil)
+  fn longitude(LatLng) -> Float
+  fn simplify(Geometry, tolerance: Float) -> Result(Geometry, Nil)
+  fn wrap_lat_lng(latitude: Float, longitude: Float) -> LatLng
+
+module geokit/geohash
+  type Direction
+    North
+    South
+    East
+    West
+    NorthEast
+    NorthWest
+    SouthEast
+    SouthWest
+  type GeohashError
+    PrecisionOutOfRange(precision: Int)
+    EmptyHash
+    InvalidCharacter(character: String, position: Int)
+    NoNeighborBeyondPole
+  type Neighbors
+    Neighbors(north: String, south: String, east: String, west: String, north_east: String, north_west: String, south_east: String, south_west: String)
+  fn decode(String) -> Result(geokit.LatLng, GeohashError)
+  fn decode_bounds(String) -> Result(geokit.BoundingBox, GeohashError)
+  fn encode(geokit.LatLng, precision: Int) -> Result(String, GeohashError)
+  fn neighbor(String, toward: Direction) -> Result(String, GeohashError)
+  fn neighbors(String) -> Result(Neighbors, GeohashError)
+
+module geokit/geojson
+  type Feature(a)
+    Feature(geometry: gleam/option.Option(geokit.Geometry), properties: a, id: gleam/option.Option(FeatureId))
+  type FeatureId
+    StringId(String)
+    IntId(Int)
+    FloatId(Float)
+  fn feature_collection_decoder(properties: gleam/dynamic/decode.Decoder(a)) -> gleam/dynamic/decode.Decoder(List(Feature(a)))
+  fn feature_collection_to_json(List(Feature(a)), properties: fn(a) -> gleam/json.Json) -> gleam/json.Json
+  fn feature_decoder(properties: gleam/dynamic/decode.Decoder(a)) -> gleam/dynamic/decode.Decoder(Feature(a))
+  fn feature_to_json(Feature(a), properties: fn(a) -> gleam/json.Json) -> gleam/json.Json
+  fn geometry_decoder() -> gleam/dynamic/decode.Decoder(geokit.Geometry)
+  fn geometry_to_json(geokit.Geometry) -> gleam/json.Json
+
+module geokit/polyline
+  type PolylineError
+    TruncatedInput
+    InvalidCharacter(character: String, position: Int)
+    PrecisionOutOfRange(precision: Int)
+    CoordinateOutOfRange(index: Int)
+  fn decode(String, precision: Int) -> Result(List(geokit.LatLng), PolylineError)
+  fn encode(List(geokit.LatLng), precision: Int) -> Result(String, PolylineError)
+
+module geokit/tile
+  type Tile
+  type TileError
+    ZoomOutOfRange(zoom: Int)
+    CoordinateOutOfRange(zoom: Int, x: Int, y: Int)
+    InvalidQuadkeyCharacter(character: String, position: Int)
+  fn bounds(Tile) -> geokit.BoundingBox
+  fn from_lat_lng(geokit.LatLng, zoom: Int) -> Result(Tile, TileError)
+  fn from_quadkey(String) -> Result(Tile, TileError)
+  fn new(zoom: Int, x: Int, y: Int) -> Result(Tile, TileError)
+  fn to_quadkey(Tile) -> String
+  fn x(Tile) -> Int
+  fn y(Tile) -> Int
+  fn zoom(Tile) -> Int

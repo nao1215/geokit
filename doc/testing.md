@@ -6,6 +6,10 @@
 
 `test/geokit_test.gleam` and one test file per encoding module hold fixed inputs and expected outputs, including the documented edge cases (poles, the antimeridian, empty inputs, invalid hashes and polylines). `test/readme_test.gleam` runs the README examples. Fixed bugs keep their reproduction in a `test/regression_*_test.gleam` file.
 
+## Public API
+
+`test/public_api.txt` lists every public type, constructor, constant and function signature, written by `scripts/public_api.py` from `gleam export package-interface`. CI and `python3 scripts/public_api.py check` fail when the API no longer matches the file, so a removed function, a changed signature or a new constructor shows up in review. After an intended change, run `python3 scripts/public_api.py update` and commit the file.
+
 ## Generated properties
 
 `test/property_test.gleam` and `test/point_in_polygon_property_test.gleam` use metamon: distance is non-negative, symmetric and obeys the triangle inequality; bearings stay in [0, 360); geohash prefixes, alphabet, bounds and neighbors; polyline round trips at precision 5 and 6; Web Mercator tiles contain their point and quadkeys round-trip; bbox, centroid and simplify are order-invariant and keep endpoints; point-in-polygon agrees with closed-form oracles for rectangles with holes and diamonds.
