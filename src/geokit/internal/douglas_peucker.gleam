@@ -35,7 +35,8 @@ pub fn ring(
       closed_ring(
         ring: points,
         first: first,
-        rest: [second, third, fourth, ..more],
+        second: second,
+        rest: [third, fourth, ..more],
         tolerance: tolerance,
       )
     _, _ -> line(points, tolerance: tolerance)
@@ -45,32 +46,30 @@ pub fn ring(
 fn closed_ring(
   ring ring: List(#(Float, Float)),
   first first: #(Float, Float),
+  second second: #(Float, Float),
   rest rest: List(#(Float, Float)),
   tolerance tolerance: Float,
 ) -> List(#(Float, Float)) {
-  case farthest_from(origin: first, points: rest) {
-    Error(Nil) -> ring
-    Ok(#(before, pivot, after)) -> {
-      let left =
-        dp(
-          first: first,
-          rest: list.reverse([pivot, ..before]),
-          tolerance: tolerance,
-        )
-      let right = dp(first: pivot, rest: after, tolerance: tolerance)
-      let joined = list.append(left, list.drop(right, 1))
-      case list.length(joined) < 4 {
-        True ->
-          smallest_ring(
-            ring: ring,
-            first: first,
-            pivot: pivot,
-            before: before,
-            after: after,
-          )
-        False -> joined
-      }
-    }
+  let #(_, before, pivot, after) =
+    split_at_farthest(head: second, tail: rest, a: first, b: first)
+  let left =
+    dp(
+      first: first,
+      rest: list.reverse([pivot, ..before]),
+      tolerance: tolerance,
+    )
+  let right = dp(first: pivot, rest: after, tolerance: tolerance)
+  let joined = list.append(left, list.drop(right, 1))
+  case list.length(joined) < 4 {
+    True ->
+      smallest_ring(
+        ring: ring,
+        first: first,
+        pivot: pivot,
+        before: before,
+        after: after,
+      )
+    False -> joined
   }
 }
 
@@ -118,30 +117,6 @@ fn farthest_from_chord(
       _ -> Ok(#(distance, p))
     }
   })
-}
-
-// The point of `points` farthest from `origin` (the earliest one on
-// ties), with the points before it (reversed) and after it.
-fn farthest_from(
-  origin origin: #(Float, Float),
-  points points: List(#(Float, Float)),
-) -> Result(
-  #(List(#(Float, Float)), #(Float, Float), List(#(Float, Float))),
-  Nil,
-) {
-  case points {
-    [] -> Error(Nil)
-    [head, ..tail] -> {
-      let #(_, before, pivot, after) =
-        farthest_loop(points: tail, a: origin, b: origin, seen: [head], best: #(
-          perpendicular_distance(p: head, a: origin, b: origin),
-          [],
-          head,
-          tail,
-        ))
-      Ok(#(before, pivot, after))
-    }
-  }
 }
 
 // A span of the input between two kept points: `first`, the points in
@@ -193,29 +168,15 @@ fn dp_loop(
   }
 }
 
-// One pass over `span.middle` that finds the point farthest from the
-// chord `first`-`last` (the earliest one on ties) and returns its
-// distance with the two spans either side of it. The prefix before the
-// candidate is the reversed accumulator at the moment it was found and
-// the suffix is the remaining tail, so no second pass is needed to
-// split. Returns `Error(Nil)` when the span has no middle points.
+// The farthest middle point of `span` from its chord: the distance with
+// the two spans either side of the point. Returns `Error(Nil)` when the
+// span has no middle points.
 fn farthest(span span: Span) -> Result(#(Float, Span, Span), Nil) {
   case span.middle {
     [] -> Error(Nil)
     [head, ..tail] -> {
       let #(distance, before, pivot, after) =
-        farthest_loop(
-          points: tail,
-          a: span.first,
-          b: span.last,
-          seen: [head],
-          best: #(
-            perpendicular_distance(p: head, a: span.first, b: span.last),
-            [],
-            head,
-            tail,
-          ),
-        )
+        split_at_farthest(head: head, tail: tail, a: span.first, b: span.last)
       Ok(#(
         distance,
         Span(first: span.first, middle: list.reverse(before), last: pivot),
@@ -223,6 +184,26 @@ fn farthest(span span: Span) -> Result(#(Float, Span, Span), Nil) {
       ))
     }
   }
+}
+
+// The point of `[head, ..tail]` farthest from the chord `a`-`b` (the
+// earliest one on ties): its distance, the points before it (reversed),
+// the point and the points after it. The prefix is the reversed
+// accumulator at the moment the point was found and the suffix is the
+// remaining tail, so one pass is enough.
+fn split_at_farthest(
+  head head: #(Float, Float),
+  tail tail: List(#(Float, Float)),
+  a a: #(Float, Float),
+  b b: #(Float, Float),
+) -> #(Float, List(#(Float, Float)), #(Float, Float), List(#(Float, Float))) {
+  let distance = perpendicular_distance(p: head, a: a, b: b)
+  farthest_loop(points: tail, a: a, b: b, seen: [head], best: #(
+    distance,
+    [],
+    head,
+    tail,
+  ))
 }
 
 fn farthest_loop(
