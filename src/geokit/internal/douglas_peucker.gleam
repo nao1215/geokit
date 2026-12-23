@@ -255,10 +255,10 @@ fn perpendicular_distance(
   }
 }
 
-// Callers pass sums of squares, so the input is non-negative and
-// `float.square_root` cannot fail.
-fn sqrt_nonneg(value: Float) -> Float {
-  case float.square_root(float.max(value, 0.0)) {
+/// The square root of `value`, a sum of squares. It is never negative, so
+/// `float.square_root` cannot fail.
+pub fn sqrt_nonneg(value: Float) -> Float {
+  case float.square_root(value) {
     Ok(root) -> root
     Error(Nil) -> 0.0
   }
