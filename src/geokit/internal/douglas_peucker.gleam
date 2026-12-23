@@ -13,7 +13,7 @@ pub fn line(
 ) -> List(#(Float, Float)) {
   case points {
     [] | [_] | [_, _] -> points
-    [first, ..rest] -> dp(first: first, rest: rest, tolerance: tolerance)
+    [first, ..rest] -> simplify(first: first, rest: rest, tolerance: tolerance)
   }
 }
 
@@ -35,7 +35,8 @@ pub fn ring(
       closed_ring(
         ring: points,
         first: first,
-        rest: [second, third, fourth, ..more],
+        second: second,
+        rest: [third, fourth, ..more],
         tolerance: tolerance,
       )
     _, _ -> line(points, tolerance: tolerance)
@@ -45,32 +46,30 @@ pub fn ring(
 fn closed_ring(
   ring ring: List(#(Float, Float)),
   first first: #(Float, Float),
+  second second: #(Float, Float),
   rest rest: List(#(Float, Float)),
   tolerance tolerance: Float,
 ) -> List(#(Float, Float)) {
-  case farthest_from(origin: first, points: rest) {
-    Error(Nil) -> ring
-    Ok(#(before, pivot, after)) -> {
-      let left =
-        dp(
-          first: first,
-          rest: list.reverse([pivot, ..before]),
-          tolerance: tolerance,
-        )
-      let right = dp(first: pivot, rest: after, tolerance: tolerance)
-      let joined = list.append(left, list.drop(right, 1))
-      case list.length(joined) < 4 {
-        True ->
-          smallest_ring(
-            ring: ring,
-            first: first,
-            pivot: pivot,
-            before: before,
-            after: after,
-          )
-        False -> joined
-      }
-    }
+  let #(_, before, pivot, after) =
+    split_at_farthest(head: second, tail: rest, a: first, b: first)
+  let left =
+    simplify(
+      first: first,
+      rest: list.reverse([pivot, ..before]),
+      tolerance: tolerance,
+    )
+  let right = simplify(first: pivot, rest: after, tolerance: tolerance)
+  let joined = list.append(left, list.drop(right, 1))
+  case list.length(joined) < 4 {
+    True ->
+      smallest_ring(
+        ring: ring,
+        first: first,
+        pivot: pivot,
+        before: before,
+        after: after,
+      )
+    False -> joined
   }
 }
 
@@ -120,30 +119,6 @@ fn farthest_from_chord(
   })
 }
 
-// The point of `points` farthest from `origin` (the earliest one on
-// ties), with the points before it (reversed) and after it.
-fn farthest_from(
-  origin origin: #(Float, Float),
-  points points: List(#(Float, Float)),
-) -> Result(
-  #(List(#(Float, Float)), #(Float, Float), List(#(Float, Float))),
-  Nil,
-) {
-  case points {
-    [] -> Error(Nil)
-    [head, ..tail] -> {
-      let #(_, before, pivot, after) =
-        farthest_loop(points: tail, a: origin, b: origin, seen: [head], best: #(
-          perpendicular_distance(p: head, a: origin, b: origin),
-          [],
-          head,
-          tail,
-        ))
-      Ok(#(before, pivot, after))
-    }
-  }
-}
-
 // A span of the input between two kept points: `first`, the points in
 // between (in input order) and `last`.
 type Span {
@@ -159,7 +134,7 @@ type Span {
 // the stack on JavaScript. Spans are processed left to right; when a
 // span needs no split its `first` is kept, and the input's last point
 // closes the output.
-fn dp(
+fn simplify(
   first first: #(Float, Float),
   rest rest: List(#(Float, Float)),
   tolerance tolerance: Float,
@@ -167,7 +142,7 @@ fn dp(
   case list.reverse(rest) {
     [] -> [first]
     [last, ..middle_reversed] ->
-      dp_loop(
+      simplify_loop(
         stack: [Span(first:, middle: list.reverse(middle_reversed), last:)],
         tolerance: tolerance,
         kept: [],
@@ -176,7 +151,7 @@ fn dp(
   }
 }
 
-fn dp_loop(
+fn simplify_loop(
   stack stack: List(Span),
   tolerance tolerance: Float,
   kept kept: List(#(Float, Float)),
@@ -187,35 +162,27 @@ fn dp_loop(
     [span, ..rest] ->
       case farthest(span: span) {
         Ok(#(distance, left, right)) if distance >. tolerance ->
-          dp_loop(stack: [left, right, ..rest], tolerance:, kept:, end:)
-        _ -> dp_loop(stack: rest, tolerance:, kept: [span.first, ..kept], end:)
+          simplify_loop(stack: [left, right, ..rest], tolerance:, kept:, end:)
+        _ ->
+          simplify_loop(
+            stack: rest,
+            tolerance:,
+            kept: [span.first, ..kept],
+            end:,
+          )
       }
   }
 }
 
-// One pass over `span.middle` that finds the point farthest from the
-// chord `first`-`last` (the earliest one on ties) and returns its
-// distance with the two spans either side of it. The prefix before the
-// candidate is the reversed accumulator at the moment it was found and
-// the suffix is the remaining tail, so no second pass is needed to
-// split. Returns `Error(Nil)` when the span has no middle points.
+// The farthest middle point of `span` from its chord: the distance with
+// the two spans either side of the point. Returns `Error(Nil)` when the
+// span has no middle points.
 fn farthest(span span: Span) -> Result(#(Float, Span, Span), Nil) {
   case span.middle {
     [] -> Error(Nil)
     [head, ..tail] -> {
       let #(distance, before, pivot, after) =
-        farthest_loop(
-          points: tail,
-          a: span.first,
-          b: span.last,
-          seen: [head],
-          best: #(
-            perpendicular_distance(p: head, a: span.first, b: span.last),
-            [],
-            head,
-            tail,
-          ),
-        )
+        split_at_farthest(head: head, tail: tail, a: span.first, b: span.last)
       Ok(#(
         distance,
         Span(first: span.first, middle: list.reverse(before), last: pivot),
@@ -223,6 +190,26 @@ fn farthest(span span: Span) -> Result(#(Float, Span, Span), Nil) {
       ))
     }
   }
+}
+
+// The point of `[head, ..tail]` farthest from the chord `a`-`b` (the
+// earliest one on ties): its distance, the points before it (reversed),
+// the point and the points after it. The prefix is the reversed
+// accumulator at the moment the point was found and the suffix is the
+// remaining tail, so one pass is enough.
+fn split_at_farthest(
+  head head: #(Float, Float),
+  tail tail: List(#(Float, Float)),
+  a a: #(Float, Float),
+  b b: #(Float, Float),
+) -> #(Float, List(#(Float, Float)), #(Float, Float), List(#(Float, Float))) {
+  let distance = perpendicular_distance(p: head, a: a, b: b)
+  farthest_loop(points: tail, a: a, b: b, seen: [head], best: #(
+    distance,
+    [],
+    head,
+    tail,
+  ))
 }
 
 fn farthest_loop(
@@ -263,9 +250,9 @@ fn perpendicular_distance(
   let length_squared = dx *. dx +. dy *. dy
   case length_squared == 0.0 {
     True -> {
-      let edx = x -. x1
-      let edy = y -. y1
-      sqrt_nonneg(edx *. edx +. edy *. edy)
+      let to_a_x = x -. x1
+      let to_a_y = y -. y1
+      sqrt_nonneg(to_a_x *. to_a_x +. to_a_y *. to_a_y)
     }
     False -> {
       let cross = { x -. x1 } *. dy -. { y -. y1 } *. dx
@@ -274,10 +261,10 @@ fn perpendicular_distance(
   }
 }
 
-// Callers pass sums of squares, so the input is non-negative and
-// `float.square_root` cannot fail.
-fn sqrt_nonneg(value: Float) -> Float {
-  case float.square_root(float.max(value, 0.0)) {
+/// The square root of `value`, a sum of squares. It is never negative, so
+/// `float.square_root` cannot fail.
+pub fn sqrt_nonneg(value: Float) -> Float {
+  case float.square_root(value) {
     Ok(root) -> root
     Error(Nil) -> 0.0
   }

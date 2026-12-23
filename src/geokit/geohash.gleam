@@ -155,12 +155,13 @@ fn bits_to_base32(bits: List(Int), acc: String) -> String {
 /// // -> Error(InvalidCharacter(character: "A", position: 3))
 /// ```
 pub fn decode(hash: String) -> Result(LatLng, GeohashError) {
-  use BoundingBox(south_west: sw, north_east: ne) <- result.try(decode_bounds(
-    hash,
-  ))
-  let lat = { geokit.latitude(sw) +. geokit.latitude(ne) } /. 2.0
-  let lng = { geokit.longitude(sw) +. geokit.longitude(ne) } /. 2.0
-  Ok(geokit.wrap_lat_lng(latitude: lat, longitude: lng))
+  use cell <- result.map(decode_bounds(hash))
+  let BoundingBox(south_west:, north_east:) = cell
+  let latitude =
+    { geokit.latitude(south_west) +. geokit.latitude(north_east) } /. 2.0
+  let longitude =
+    { geokit.longitude(south_west) +. geokit.longitude(north_east) } /. 2.0
+  geokit.wrap_lat_lng(latitude:, longitude:)
 }
 
 /// Returns the cell named by `hash`.
@@ -320,23 +321,23 @@ pub fn neighbor(
 /// // -> Error(NoNeighborBeyondPole)
 /// ```
 pub fn neighbors(hash: String) -> Result(Neighbors, GeohashError) {
-  use n <- result.try(neighbor(hash, toward: North))
-  use s <- result.try(neighbor(hash, toward: South))
-  use e <- result.try(neighbor(hash, toward: East))
-  use w <- result.try(neighbor(hash, toward: West))
-  use ne <- result.try(neighbor(hash, toward: NorthEast))
-  use nw <- result.try(neighbor(hash, toward: NorthWest))
-  use se <- result.try(neighbor(hash, toward: SouthEast))
-  use sw <- result.try(neighbor(hash, toward: SouthWest))
+  use north <- result.try(neighbor(hash, toward: North))
+  use south <- result.try(neighbor(hash, toward: South))
+  use east <- result.try(neighbor(hash, toward: East))
+  use west <- result.try(neighbor(hash, toward: West))
+  use north_east <- result.try(neighbor(hash, toward: NorthEast))
+  use north_west <- result.try(neighbor(hash, toward: NorthWest))
+  use south_east <- result.try(neighbor(hash, toward: SouthEast))
+  use south_west <- result.try(neighbor(hash, toward: SouthWest))
   Ok(Neighbors(
-    north: n,
-    south: s,
-    east: e,
-    west: w,
-    north_east: ne,
-    north_west: nw,
-    south_east: se,
-    south_west: sw,
+    north:,
+    south:,
+    east:,
+    west:,
+    north_east:,
+    north_west:,
+    south_east:,
+    south_west:,
   ))
 }
 

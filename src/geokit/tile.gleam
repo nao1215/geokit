@@ -120,12 +120,12 @@ pub fn from_lat_lng(point: LatLng, zoom zoom: Int) -> Result(Tile, TileError) {
   let lat =
     float.clamp(geokit.latitude(point), min: 0.0 -. pole_limit, max: pole_limit)
   let lng = geokit.longitude(point)
-  let n = int.to_float(int.bitwise_shift_left(1, zoom))
+  let max_coord = int.bitwise_shift_left(1, zoom)
+  let n = int.to_float(max_coord)
   let lat_rad = maths.degrees_to_radians(lat)
   let x_float = { lng +. 180.0 } /. 360.0 *. n
   let y_float =
     { 1.0 -. maths.asinh(maths.tan(lat_rad)) /. maths.pi() } /. 2.0 *. n
-  let max_coord = int.bitwise_shift_left(1, zoom)
   let x_int = int.clamp(float.truncate(x_float), min: 0, max: max_coord - 1)
   let y_int = int.clamp(float.truncate(y_float), min: 0, max: max_coord - 1)
   Ok(Tile(zoom: zoom, x: x_int, y: y_int))
@@ -144,16 +144,16 @@ pub fn from_lat_lng(point: LatLng, zoom zoom: Int) -> Result(Tile, TileError) {
 /// // -> Ok(#(0.0, 0.0))
 /// ```
 pub fn bounds(tile: Tile) -> BoundingBox {
-  let nw = corner_lat_lng(zoom: tile.zoom, x: tile.x, y: tile.y)
-  let se = corner_lat_lng(zoom: tile.zoom, x: tile.x + 1, y: tile.y + 1)
+  let north_west = corner_lat_lng(zoom: tile.zoom, x: tile.x, y: tile.y)
+  let south_east = corner_lat_lng(zoom: tile.zoom, x: tile.x + 1, y: tile.y + 1)
   BoundingBox(
     south_west: geokit.wrap_lat_lng(
-      latitude: geokit.latitude(se),
-      longitude: geokit.longitude(nw),
+      latitude: geokit.latitude(south_east),
+      longitude: geokit.longitude(north_west),
     ),
     north_east: geokit.wrap_lat_lng(
-      latitude: geokit.latitude(nw),
-      longitude: geokit.longitude(se),
+      latitude: geokit.latitude(north_west),
+      longitude: geokit.longitude(south_east),
     ),
   )
 }
@@ -224,13 +224,12 @@ pub fn from_quadkey(quadkey: String) -> Result(Tile, TileError) {
     when: length > 30,
     return: Error(ZoomOutOfRange(zoom: length)),
   )
-  use #(x_int, y_int, parsed_length) <- result.try(from_quadkey_loop(
+  from_quadkey_loop(
     chars: string.to_graphemes(quadkey),
     position: 0,
     x: 0,
     y: 0,
-  ))
-  Ok(Tile(zoom: parsed_length, x: x_int, y: y_int))
+  )
 }
 
 fn from_quadkey_loop(
@@ -238,9 +237,9 @@ fn from_quadkey_loop(
   position position: Int,
   x x: Int,
   y y: Int,
-) -> Result(#(Int, Int, Int), TileError) {
+) -> Result(Tile, TileError) {
   case chars {
-    [] -> Ok(#(x, y, position))
+    [] -> Ok(Tile(zoom: position, x: x, y: y))
     [head, ..tail] -> {
       let digit_result = case head {
         "0" -> Ok(#(0, 0))

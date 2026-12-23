@@ -40,11 +40,11 @@
 
 `gleam run -m metamon/mutation -- run` changes one operator, `!` or boolean literal in a module under `src/` at a time and runs `gleam test --target erlang` on each change; `gleam run -m metamon/mutation -- gate` then fails on a survivor that `doc/mutation/baseline.json` does not list, and `gleam run -m metamon/mutation -- baseline` records a full run as the baseline. `.github/workflows/mutation.yml` mutates the modules a pull request changes and runs the gate; the weekly run mutates every module.
 
-The first run (2026-11-27) scored 87.8%. Tests were then added for polyline precision 1, tile zoom 30, a point on the antimeridian at the last tile column, and a tie between two farthest points in `simplify`, and the score rose to 89.6%. Two later runs gave the same survivors. The 29 left change nothing that a caller can see:
+The first run (2026-11-27) scored 87.8%. Tests were then added for polyline precision 1, tile zoom 30, a point on the antimeridian at the last tile column, and a tie between two farthest points in `simplify`, and the score rose to 89.6%. Two later runs gave the same survivors. The 28 left change nothing that a caller can see:
 
 - `geokit` (18): latitude and longitude clamps at exactly the bound, the shift by 180 degrees in `wrap_longitude` and `final_bearing`, which is the same modulo 360 either way, the order of the endpoints in `distance`, the reduction in `normalize_degrees`, whose floor is only -1, 0 or 1 for its inputs (and Gleam's division by zero gives 0), and endpoint comparisons in the point-in-polygon edge test that the other half of `between` or the side test already decides.
 - `geokit/internal/douglas_peucker` (4): the size checks of the ring fallback, which return the same four vertices, the closing vertex as a candidate, which is never farther than the others, and the tie rule of `farthest_from_chord`, which picks the same ring in the tie test.
-- `geokit/internal/centroid` (3): ring orientation at zero area and the closing of rings that are already closed.
+- `geokit/internal/centroid` (2): ring orientation at zero area, and negative area for the exterior with positive area for the holes, which divides out to the same centroid.
 - `geokit/geohash` (1): lowercasing `A`, which is not in the geohash alphabet either way.
 - `geokit/geojson` (1): an integer of exactly 10^9, which is outside the coordinate range either way.
 - `geokit/polyline` (1): encoding 0 as a negative number, which writes the same `?`.
@@ -55,10 +55,10 @@ The first run (2026-11-27) scored 87.8%. Tests were then added for polyline prec
 |---|---:|---:|---:|---:|
 | `geokit` | 64 | 18 | 0 | 78.0% |
 | `geokit/geohash` | 41 | 1 | 0 | 97.6% |
-| `geokit/geojson` | 5 | 1 | 0 | 83.3% |
-| `geokit/internal/centroid` | 34 | 3 | 0 | 91.9% |
+| `geokit/geojson` | 4 | 1 | 0 | 80.0% |
+| `geokit/internal/centroid` | 35 | 2 | 0 | 94.6% |
 | `geokit/internal/douglas_peucker` | 21 | 4 | 0 | 84.0% |
 | `geokit/polyline` | 40 | 1 | 0 | 97.6% |
 | `geokit/tile` | 45 | 1 | 0 | 97.8% |
-| all | 250 | 29 | 0 | 89.6% |
+| all | 250 | 28 | 0 | 89.9% |
 <!-- mutation:end -->

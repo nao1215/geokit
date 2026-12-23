@@ -99,6 +99,11 @@ pub fn wrap_negative_overflow_test() -> Nil {
   |> should.equal(179.0)
 }
 
+pub fn wrap_lat_at_south_pole_test() -> Nil {
+  let south_pole = geokit.wrap_lat_lng(latitude: -90.0, longitude: 0.0)
+  assert geokit.latitude(south_pole) == -90.0
+}
+
 pub fn wrap_lat_clamped_test() -> Nil {
   let point = geokit.wrap_lat_lng(latitude: 95.0, longitude: 0.0)
   geokit.latitude(point)
@@ -245,6 +250,28 @@ pub fn distance_in_kilometers_matches_meters_test() -> Nil {
   }
   approx_equal(meters /. 1000.0, km, 0.000_001)
   |> should.be_true
+}
+
+// Without a fixed order of the two points the last digit of these
+// distances depends on which one comes first.
+pub fn distance_exactly_symmetric_test() -> Nil {
+  list.each(
+    [
+      #(ll(20.0, 20.0), ll(40.0, 0.0)),
+      #(ll(20.0, 30.0), ll(40.0, 0.0)),
+      #(ll(20.0, 110.0), ll(70.0, 0.0)),
+    ],
+    fn(pair) {
+      let #(a, b) = pair
+      assert geokit.distance(from: a, to: b) == geokit.distance(from: b, to: a)
+    },
+  )
+}
+
+// Adding 360 to a bearing this close below zero rounds to 360.0 itself.
+pub fn initial_bearing_just_west_of_north_test() -> Nil {
+  assert geokit.initial_bearing(from: ll(0.0, 0.0), to: ll(10.0, -1.0e-15))
+    == 0.0
 }
 
 pub fn symmetric_test() -> Nil {

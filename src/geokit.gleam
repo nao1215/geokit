@@ -215,16 +215,8 @@ pub fn distance(from from: LatLng, to to: LatLng) -> Float {
   let east = cos_2 *. maths.sin(delta_lambda)
   let north = cos_1 *. sin_2 -. sin_1 *. cos_2 *. cos_delta
   let along = sin_1 *. sin_2 +. cos_1 *. cos_2 *. cos_delta
-  let across = sqrt_nonneg(east *. east +. north *. north)
+  let across = douglas_peucker.sqrt_nonneg(east *. east +. north *. north)
   earth_radius_meters *. maths.atan2(across, along)
-}
-
-// Callers pass non-negative values, so `float.square_root` cannot fail.
-fn sqrt_nonneg(value: Float) -> Float {
-  case float.square_root(float.max(value, 0.0)) {
-    Ok(root) -> root
-    Error(Nil) -> 0.0
-  }
 }
 
 /// Returns the direction of travel when leaving `from` on the

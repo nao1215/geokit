@@ -150,9 +150,10 @@ fn ring_sums(points: List(#(Float, Float)), acc acc: Moments) -> Moments {
   }
 }
 
-fn ensure_closed(points: List(#(Float, Float))) -> List(#(Float, Float)) {
-  case points, list.last(points) {
-    [first, ..], Ok(last) if first != last -> list.append(points, [first])
-    _, _ -> points
+/// Closes an open ring by repeating its first vertex at the end.
+pub fn ensure_closed(ring: List(point)) -> List(point) {
+  case ring, list.last(ring) {
+    [first, ..], Ok(last) if first != last -> list.append(ring, [first])
+    _, _ -> ring
   }
 }

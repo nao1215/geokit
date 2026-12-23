@@ -61,20 +61,15 @@ pub fn encode(
     when: precision < 1 || precision > 11,
     return: Error(PrecisionOutOfRange(precision: precision)),
   )
-  Ok(encode_unchecked(points: points, precision: precision))
-}
-
-fn encode_unchecked(
-  points points: List(LatLng),
-  precision precision: Int,
-) -> String {
-  encode_loop(
-    points: points,
-    factor: scale_factor(precision),
-    table: string.to_utf_codepoints(output_chars),
-    last_lat: 0,
-    last_lng: 0,
-    acc: [],
+  Ok(
+    encode_loop(
+      points: points,
+      factor: scale_factor(precision),
+      table: string.to_utf_codepoints(output_chars),
+      last_lat: 0,
+      last_lng: 0,
+      acc: [],
+    ),
   )
 }
 
@@ -146,7 +141,10 @@ fn push_chunk(
   chunk chunk: Int,
   acc acc: List(UtfCodepoint),
 ) -> List(UtfCodepoint) {
-  list.append(list.take(list.drop(table, chunk), 1), acc)
+  case list.drop(table, chunk) {
+    [codepoint, ..] -> [codepoint, ..acc]
+    [] -> acc
+  }
 }
 
 // The ZigZag bit-not (`~value`) written as arithmetic: `int.bitwise_not`

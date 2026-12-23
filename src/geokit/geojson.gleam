@@ -18,6 +18,7 @@ import geokit.{
   type Geometry, type LatLng, LineString, MultiLineString, MultiPoint,
   MultiPolygon, Point, Polygon,
 }
+import geokit/internal/centroid
 
 /// The `id` of a feature: a string or a number.
 pub type FeatureId {
@@ -77,14 +78,9 @@ pub fn geometry_to_json(geometry: Geometry) -> Json {
   ])
 }
 
-// GeoJSON requires a closed ring, so an open one gets its first
-// position appended.
+// GeoJSON requires a closed ring.
 fn ring_to_json(ring: List(LatLng)) -> Json {
-  case ring, list.last(ring) {
-    [first, ..], Ok(last) if first != last ->
-      positions_to_json(list.append(ring, [first]))
-    _, _ -> positions_to_json(ring)
-  }
+  positions_to_json(centroid.ensure_closed(ring))
 }
 
 fn positions_to_json(points: List(LatLng)) -> Json {
