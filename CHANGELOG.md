@@ -7,6 +7,11 @@ and this project is expected to follow [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+### Fixed
+
+- On JavaScript `geohash.neighbor` and `geohash.neighbors` no longer throw a `RangeError` for a hash of several thousand characters that lies on the border of its parent cells.
+- On JavaScript `geohash.decode`, `geohash.decode_bounds`, `geohash.neighbor` and `geohash.neighbors` no longer use memory that grows with the square of the hash length, which came to about 1 GB for 64,000 characters.
+
 ## [0.10.0] - 2026-11-23
 
 ### Changed

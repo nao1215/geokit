@@ -182,7 +182,7 @@ pub fn decode(hash: String) -> Result(LatLng, GeohashError) {
 /// ```
 pub fn decode_bounds(hash: String) -> Result(BoundingBox, GeohashError) {
   use <- bool.guard(when: hash == "", return: Error(EmptyHash))
-  use bits <- result.try(hash_to_bits(hash: hash, position: 0, acc: []))
+  use bits <- result.try(hash_to_bits(hash))
   let #(last_axis, other_axis) =
     decode_bits(bits: list.reverse(bits), current: #(-180.0, 180.0), other: #(
       -90.0,
@@ -202,27 +202,100 @@ pub fn decode_bounds(hash: String) -> Result(BoundingBox, GeohashError) {
   ))
 }
 
-fn hash_to_bits(
-  hash hash: String,
+// The bits of `hash`, last one first.
+fn hash_to_bits(hash: String) -> Result(List(Int), GeohashError) {
+  hash_to_bits_loop(remaining: hash, previous: "", position: 0, acc: [])
+}
+
+// `previous` is `remaining` with the character before it still in front, or
+// empty at the start.
+fn hash_to_bits_loop(
+  remaining remaining: String,
+  previous previous: String,
   position position: Int,
   acc acc: List(Int),
 ) -> Result(List(Int), GeohashError) {
-  case string.pop_grapheme(hash) {
-    Error(Nil) -> Ok(acc)
-    Ok(#(head, tail)) ->
-      case index_of(char: ascii_lowercase(head), table: base32_alphabet) {
-        Error(Nil) ->
-          Error(InvalidCharacter(character: head, position: position))
-        Ok(value) ->
-          hash_to_bits(hash: tail, position: position + 1, acc: [
-            value % 2,
-            value / 2 % 2,
-            value / 4 % 2,
-            value / 8 % 2,
-            value / 16 % 2,
-            ..acc
-          ])
-      }
+  case pop_value(remaining) {
+    Ok(#(value, rest)) ->
+      hash_to_bits_loop(
+        remaining: rest,
+        previous: remaining,
+        position: position + 1,
+        acc: [
+          value % 2,
+          value / 2 % 2,
+          value / 4 % 2,
+          value / 8 % 2,
+          value / 16 % 2,
+          ..acc
+        ],
+      )
+    Error(Nil) if remaining == "" -> Ok(acc)
+    Error(Nil) -> Error(invalid_character(remaining:, previous:, position:))
+  }
+}
+
+// The error for the character at the start of `remaining`, which is not in
+// the alphabet. A combining mark forms one character with the letter before
+// it, so that letter is part of what is reported.
+fn invalid_character(
+  remaining remaining: String,
+  previous previous: String,
+  position position: Int,
+) -> GeohashError {
+  let joined = first_grapheme(previous)
+  case string.byte_size(joined) > 1 {
+    True -> InvalidCharacter(character: joined, position: position - 1)
+    False -> InvalidCharacter(character: first_grapheme(remaining), position:)
+  }
+}
+
+fn first_grapheme(text: String) -> String {
+  use <- bool.guard(when: text == "", return: "")
+  case string.pop_grapheme(text) {
+    Ok(#(grapheme, _)) -> grapheme
+    Error(Nil) -> ""
+  }
+}
+
+// The value of the first character of `hash` and the rest. Upper-case
+// letters are matched one by one because Unicode lowercasing would map other
+// characters onto the alphabet, such as KELVIN SIGN (U+212A) onto "k".
+fn pop_value(hash: String) -> Result(#(Int, String), Nil) {
+  case hash {
+    "0" <> rest -> Ok(#(0, rest))
+    "1" <> rest -> Ok(#(1, rest))
+    "2" <> rest -> Ok(#(2, rest))
+    "3" <> rest -> Ok(#(3, rest))
+    "4" <> rest -> Ok(#(4, rest))
+    "5" <> rest -> Ok(#(5, rest))
+    "6" <> rest -> Ok(#(6, rest))
+    "7" <> rest -> Ok(#(7, rest))
+    "8" <> rest -> Ok(#(8, rest))
+    "9" <> rest -> Ok(#(9, rest))
+    "b" <> rest | "B" <> rest -> Ok(#(10, rest))
+    "c" <> rest | "C" <> rest -> Ok(#(11, rest))
+    "d" <> rest | "D" <> rest -> Ok(#(12, rest))
+    "e" <> rest | "E" <> rest -> Ok(#(13, rest))
+    "f" <> rest | "F" <> rest -> Ok(#(14, rest))
+    "g" <> rest | "G" <> rest -> Ok(#(15, rest))
+    "h" <> rest | "H" <> rest -> Ok(#(16, rest))
+    "j" <> rest | "J" <> rest -> Ok(#(17, rest))
+    "k" <> rest | "K" <> rest -> Ok(#(18, rest))
+    "m" <> rest | "M" <> rest -> Ok(#(19, rest))
+    "n" <> rest | "N" <> rest -> Ok(#(20, rest))
+    "p" <> rest | "P" <> rest -> Ok(#(21, rest))
+    "q" <> rest | "Q" <> rest -> Ok(#(22, rest))
+    "r" <> rest | "R" <> rest -> Ok(#(23, rest))
+    "s" <> rest | "S" <> rest -> Ok(#(24, rest))
+    "t" <> rest | "T" <> rest -> Ok(#(25, rest))
+    "u" <> rest | "U" <> rest -> Ok(#(26, rest))
+    "v" <> rest | "V" <> rest -> Ok(#(27, rest))
+    "w" <> rest | "W" <> rest -> Ok(#(28, rest))
+    "x" <> rest | "X" <> rest -> Ok(#(29, rest))
+    "y" <> rest | "Y" <> rest -> Ok(#(30, rest))
+    "z" <> rest | "Z" <> rest -> Ok(#(31, rest))
+    _ -> Error(Nil)
   }
 }
 
@@ -242,28 +315,6 @@ fn decode_bits(
         other: halve(bit: bit, range: current),
       )
   }
-}
-
-// Lowercases `grapheme` only when it is an ASCII letter A-Z. Unicode
-// lowercasing would map other characters onto the alphabet, such as
-// KELVIN SIGN (U+212A) onto "k".
-fn ascii_lowercase(grapheme: String) -> String {
-  case string.to_utf_codepoints(grapheme) {
-    [codepoint] -> {
-      let code = string.utf_codepoint_to_int(codepoint)
-      case code >= 65 && code <= 90 {
-        True -> string.lowercase(grapheme)
-        False -> grapheme
-      }
-    }
-    _ -> grapheme
-  }
-}
-
-// Position of the single character `char` in `table`.
-fn index_of(char char: String, table table: String) -> Result(Int, Nil) {
-  use #(before, _) <- result.map(string.split_once(table, char))
-  string.length(before)
 }
 
 // --- Neighbors -----------------------------------------------------------
@@ -288,20 +339,21 @@ pub fn neighbor(
   hash: String,
   toward direction: Direction,
 ) -> Result(String, GeohashError) {
-  use _ <- result.try(hash_to_bits(hash: hash, position: 0, acc: []))
-  // Every grapheme is now an alphabet character or its ASCII upper case.
-  let lowered =
-    string.to_graphemes(hash) |> list.map(ascii_lowercase) |> string.concat
+  use <- bool.guard(when: hash == "", return: Error(EmptyHash))
+  use _ <- result.try(hash_to_bits(hash))
+  // Every character is now in the alphabet or its ASCII upper case.
+  let reversed = string.lowercase(hash) |> string.to_graphemes |> list.reverse
   case direction {
-    North -> step(hash: lowered, toward: ToNorth)
-    South -> step(hash: lowered, toward: ToSouth)
-    East -> step(hash: lowered, toward: ToEast)
-    West -> step(hash: lowered, toward: ToWest)
-    NorthEast -> two_steps(hash: lowered, first: ToNorth, second: ToEast)
-    NorthWest -> two_steps(hash: lowered, first: ToNorth, second: ToWest)
-    SouthEast -> two_steps(hash: lowered, first: ToSouth, second: ToEast)
-    SouthWest -> two_steps(hash: lowered, first: ToSouth, second: ToWest)
+    North -> step(reversed, toward: ToNorth)
+    South -> step(reversed, toward: ToSouth)
+    East -> step(reversed, toward: ToEast)
+    West -> step(reversed, toward: ToWest)
+    NorthEast -> two_steps(reversed, first: ToNorth, second: ToEast)
+    NorthWest -> two_steps(reversed, first: ToNorth, second: ToWest)
+    SouthEast -> two_steps(reversed, first: ToSouth, second: ToEast)
+    SouthWest -> two_steps(reversed, first: ToSouth, second: ToWest)
   }
+  |> result.map(fn(moved) { string.concat(list.reverse(moved)) })
 }
 
 /// Returns the eight cells around `hash`. A cell in the northernmost or
@@ -351,52 +403,62 @@ type Cardinal {
 }
 
 fn two_steps(
-  hash hash: String,
+  reversed: List(String),
   first first: Cardinal,
   second second: Cardinal,
-) -> Result(String, GeohashError) {
-  use partial <- result.try(step(hash: hash, toward: first))
-  step(hash: partial, toward: second)
+) -> Result(List(String), GeohashError) {
+  use partial <- result.try(step(reversed, toward: first))
+  step(partial, toward: second)
 }
 
-// `hash` is lower-case and every character is in the alphabet.
+// `reversed` holds the characters of a hash, last one first, lower-case and
+// all in the alphabet. So does the result.
 fn step(
-  hash hash: String,
+  reversed: List(String),
   toward toward: Cardinal,
-) -> Result(String, GeohashError) {
-  case string.last(hash) {
-    Error(Nil) -> Error(EmptyHash)
-    Ok(last) -> {
-      let parent = string.drop_end(hash, 1)
-      // Per the Niemeyer adjacency algorithm the lookup table is keyed
-      // by `length % 2`: an even-length hash uses the "even" tables,
-      // an odd one the "odd" tables.
-      let #(lookup, border) =
-        tables(toward: toward, is_even: string.length(hash) % 2 == 0)
-      use new_parent <- result.try(case string.contains(border, last), parent {
-        False, _ -> Ok(parent)
-        // Crossing the antimeridian: the top-level cell wraps around,
-        // so the last character is looked up in the table as is.
-        True, "" if toward == ToEast || toward == ToWest -> Ok("")
-        // Crossing a pole has no neighbor.
-        True, "" -> Error(NoNeighborBeyondPole)
-        True, _ -> step(hash: parent, toward: toward)
-      })
-      // The Niemeyer adjacency tables are keyed *by position within
-      // the neighbor string*: find the position of `last` in the
-      // neighbor table, and that position indexes the base32
-      // alphabet to give the new character. (Not: find the base32
-      // index of `last` and look up that position in the neighbor
-      // table, which is the easy mistake.)
-      case index_of(char: last, table: lookup) {
-        Error(Nil) ->
-          Error(InvalidCharacter(
-            character: last,
-            position: string.length(parent),
-          ))
-        Ok(value) -> Ok(new_parent <> string.slice(base32_alphabet, value, 1))
+) -> Result(List(String), GeohashError) {
+  // Per the Niemeyer adjacency algorithm the lookup table is keyed by
+  // `length % 2`: an even-length hash uses the "even" tables, an odd one
+  // the "odd" tables.
+  let is_even = list.length(reversed) % 2 == 0
+  step_loop(reversed, toward:, is_even:, moved: [])
+}
+
+// Moves the last character and, while it lies on the border of its parent
+// cell, the parent too. `moved` holds the new characters in hash order.
+fn step_loop(
+  remaining: List(String),
+  toward toward: Cardinal,
+  is_even is_even: Bool,
+  moved moved: List(String),
+) -> Result(List(String), GeohashError) {
+  case remaining, toward {
+    // Crossing the antimeridian: the top-level cell wraps around.
+    [], ToEast | [], ToWest -> Ok(list.reverse(moved))
+    // Crossing a pole has no neighbor.
+    [], ToNorth | [], ToSouth -> Error(NoNeighborBeyondPole)
+    [last, ..parent], _ -> {
+      let #(lookup, border) = tables(toward:, is_even:)
+      let moved = [move(last, lookup:), ..moved]
+      case string.contains(border, last) {
+        True -> step_loop(parent, toward:, is_even: !is_even, moved:)
+        False -> Ok(list.append(list.reverse(moved), parent))
       }
     }
+  }
+}
+
+// The Niemeyer adjacency tables are keyed *by position within the neighbor
+// string*: find the position of `character` in the neighbor table, and that
+// position indexes the base32 alphabet to give the new character. (Not: find
+// the base32 index of `character` and look up that position in the neighbor
+// table, which is the easy mistake.)
+fn move(character: String, lookup lookup: String) -> String {
+  case string.split_once(lookup, character) {
+    Ok(#(before, _)) ->
+      string.slice(base32_alphabet, string.byte_size(before), 1)
+    // Every table holds the whole alphabet.
+    Error(Nil) -> character
   }
 }
 
