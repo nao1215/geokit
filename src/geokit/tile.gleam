@@ -144,16 +144,16 @@ pub fn from_lat_lng(point: LatLng, zoom zoom: Int) -> Result(Tile, TileError) {
 /// // -> Ok(#(0.0, 0.0))
 /// ```
 pub fn bounds(tile: Tile) -> BoundingBox {
-  let nw = corner_lat_lng(zoom: tile.zoom, x: tile.x, y: tile.y)
-  let se = corner_lat_lng(zoom: tile.zoom, x: tile.x + 1, y: tile.y + 1)
+  let north_west = corner_lat_lng(zoom: tile.zoom, x: tile.x, y: tile.y)
+  let south_east = corner_lat_lng(zoom: tile.zoom, x: tile.x + 1, y: tile.y + 1)
   BoundingBox(
     south_west: geokit.wrap_lat_lng(
-      latitude: geokit.latitude(se),
-      longitude: geokit.longitude(nw),
+      latitude: geokit.latitude(south_east),
+      longitude: geokit.longitude(north_west),
     ),
     north_east: geokit.wrap_lat_lng(
-      latitude: geokit.latitude(nw),
-      longitude: geokit.longitude(se),
+      latitude: geokit.latitude(north_west),
+      longitude: geokit.longitude(south_east),
     ),
   )
 }

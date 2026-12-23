@@ -13,7 +13,7 @@ pub fn line(
 ) -> List(#(Float, Float)) {
   case points {
     [] | [_] | [_, _] -> points
-    [first, ..rest] -> dp(first: first, rest: rest, tolerance: tolerance)
+    [first, ..rest] -> simplify(first: first, rest: rest, tolerance: tolerance)
   }
 }
 
@@ -53,12 +53,12 @@ fn closed_ring(
   let #(_, before, pivot, after) =
     split_at_farthest(head: second, tail: rest, a: first, b: first)
   let left =
-    dp(
+    simplify(
       first: first,
       rest: list.reverse([pivot, ..before]),
       tolerance: tolerance,
     )
-  let right = dp(first: pivot, rest: after, tolerance: tolerance)
+  let right = simplify(first: pivot, rest: after, tolerance: tolerance)
   let joined = list.append(left, list.drop(right, 1))
   case list.length(joined) < 4 {
     True ->
@@ -134,7 +134,7 @@ type Span {
 // the stack on JavaScript. Spans are processed left to right; when a
 // span needs no split its `first` is kept, and the input's last point
 // closes the output.
-fn dp(
+fn simplify(
   first first: #(Float, Float),
   rest rest: List(#(Float, Float)),
   tolerance tolerance: Float,
@@ -142,7 +142,7 @@ fn dp(
   case list.reverse(rest) {
     [] -> [first]
     [last, ..middle_reversed] ->
-      dp_loop(
+      simplify_loop(
         stack: [Span(first:, middle: list.reverse(middle_reversed), last:)],
         tolerance: tolerance,
         kept: [],
@@ -151,7 +151,7 @@ fn dp(
   }
 }
 
-fn dp_loop(
+fn simplify_loop(
   stack stack: List(Span),
   tolerance tolerance: Float,
   kept kept: List(#(Float, Float)),
@@ -162,8 +162,14 @@ fn dp_loop(
     [span, ..rest] ->
       case farthest(span: span) {
         Ok(#(distance, left, right)) if distance >. tolerance ->
-          dp_loop(stack: [left, right, ..rest], tolerance:, kept:, end:)
-        _ -> dp_loop(stack: rest, tolerance:, kept: [span.first, ..kept], end:)
+          simplify_loop(stack: [left, right, ..rest], tolerance:, kept:, end:)
+        _ ->
+          simplify_loop(
+            stack: rest,
+            tolerance:,
+            kept: [span.first, ..kept],
+            end:,
+          )
       }
   }
 }
@@ -244,9 +250,9 @@ fn perpendicular_distance(
   let length_squared = dx *. dx +. dy *. dy
   case length_squared == 0.0 {
     True -> {
-      let edx = x -. x1
-      let edy = y -. y1
-      sqrt_nonneg(edx *. edx +. edy *. edy)
+      let to_a_x = x -. x1
+      let to_a_y = y -. y1
+      sqrt_nonneg(to_a_x *. to_a_x +. to_a_y *. to_a_y)
     }
     False -> {
       let cross = { x -. x1 } *. dy -. { y -. y1 } *. dx
